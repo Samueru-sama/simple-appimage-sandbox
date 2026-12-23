@@ -24,39 +24,53 @@ jobs:
     - name: Make AppImage
       run: |
         set -ex
-        sudo apt install wget tar zsync
-        ARCH=$(uname -m)
-        URUNTIME="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/uruntime2appimage.sh"
+        sudo apt-get update
+        sudo apt-get install -y \
+          wget \
+          tar \
+          git \
+          patch \
+          pkg-config \
+          build-essential \
+          musl-tools \
+          meson \
+          ninja-build
 
-        export URUNTIME_LINK="https://github.com/VHSgunzo/uruntime/releases/latest/download/uruntime-appimage-dwarfs-$ARCH"
+        ARCH=$(uname -m)
+        QUICK_SHARUN="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/quick-sharun.sh"
+        URUNTIME_VERSION=v0.8.5
+        URUNTIME_LINK="https://github.com/VHSgunzo/uruntime/releases/download/$URUNTIME_VERSION/uruntime-appimage-lite-$ARCH"
+
         export UPINFO="gh-releases-zsync|${GITHUB_REPOSITORY%/*}|${GITHUB_REPOSITORY#*/}|latest|*$ARCH.AppImage.zsync"
         export URUNTIME_PRELOAD=1
 
-        BWRAP_URL="https://pkgs.pkgforge.dev/dl/bincache/$ARCH-linux/bubblewrap/official/bwrap/raw.dl"
-        BWRAP_PATCHED_URL="https://pkgs.pkgforge.dev/dl/bincache/x86_64-linux/bubblewrap/patched/bwrap/raw.dl"
-        AWK_URL="https://pkgs.pkgforge.dev/dl/bincache/$ARCH-linux/mawk/nixpkgs/mawk/raw.dl"
-        SQUASHFUSE_URL="https://pkgs.pkgforge.dev/dl/bincache/$ARCH-linux/squashfuse/nixpkgs/squashfuse/raw.dl"
-
         mkdir -p ./AppDir/bin
         cp -v ./sas.sh ./AppDir/AppRun
-        wget --retry-connrefused --tries=30 "$AWK_URL"           -O ./AppDir/bin/awk
-        wget --retry-connrefused --tries=30 "$BWRAP_URL"         -O ./AppDir/bin/bwrap
-        wget --retry-connrefused --tries=30 "$BWRAP_PATCHED_URL" -O ./AppDir/bin/bwrap.patched
-        wget --retry-connrefused --tries=30 "$SQUASHFUSE_URL"    -O ./AppDir/bin/squashfuse
+        ./.github/workflows/build-static.sh
         chmod +x ./AppDir/AppRun ./AppDir/bin/*
 
-        # make appimage with uruntime
+        # download and verify uruntime
+        wget --retry-connrefused --tries=30 "$URUNTIME_LINK" -O ./uruntime
+        case "$ARCH" in
+          x86_64)  URUNTIME_SHA=42c3cbfd74312fc3958968c2a87800f1ff6350fbb771802988227fd844d8fe2e;;
+          aarch64) URUNTIME_SHA=245a31fe0d164459e55e36ea50e5a13d746ed6ce3f0d4357c0ca374f19b8cca3;;
+          *) echo "Unsupported architecture: $ARCH"; exit 1;;
+        esac
+        echo "$URUNTIME_SHA  ./uruntime" | sha256sum -c -
+        chmod +x ./uruntime
+        export RUNTIME="$PWD/uruntime"
+
+        # make appimage with quick-sharun
         VERSION="$(./AppDir/AppRun --version)"
         echo "$VERSION" > ~/version
         export OUTNAME=sas-"$VERSION"-anylinux-"$ARCH".AppImage
+        export OUTPATH=./dist
 
-        wget --retry-connrefused --tries=30 "$URUNTIME" -O ./uruntime2appimage
-        chmod +x ./uruntime2appimage
-        ./uruntime2appimage
+        wget --retry-connrefused --tries=30 "$QUICK_SHARUN" -O ./quick-sharun
+        chmod +x ./quick-sharun
+        ./quick-sharun --make-appimage
 
-        mkdir ./dist
-        mv -v ./*.AppImage* ./dist
-        mv -v ~/version     ./dist
+        mv -v ~/version ./dist
         echo "All Done!"
 
     - name: Upload artifact
