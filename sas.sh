@@ -12,7 +12,7 @@ if [ "$SAS_DEBUG" = 1 ]; then
 	set -x
 fi
 
-VERSION=2.5
+VERSION=2.6
 
 ADD_DIR=""
 ALLOW_XDG_OPEN=1
