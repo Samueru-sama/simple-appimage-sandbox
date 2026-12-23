@@ -9,7 +9,6 @@ LIBCAP_VERSION=v1.2.78
 MAWK_VERSION=1.3.4-20260302
 
 BWRAP_LINK="https://github.com/containers/bubblewrap/archive/refs/tags/$BWRAP_VERSION.tar.gz"
-BWRAP_PATCH="https://raw.githubusercontent.com/VHSgunzo/bubblewrap-static/refs/heads/main/bwrap.patch"
 LIBCAP_LINK="https://git.kernel.org/pub/scm/libs/libcap/libcap.git"
 MAWK_LINK="https://invisible-island.net/archives/mawk/mawk-$MAWK_VERSION.tgz"
 
@@ -61,17 +60,12 @@ wget \
 	--tries=30 \
 	"$BWRAP_LINK" \
 	-O "$BUILD_DIR/bubblewrap.tar.gz"
-wget \
-	--retry-connrefused \
-	--tries=30 \
-	"$BWRAP_PATCH" \
-	-O "$BUILD_DIR/bwrap.patch"
 tar -xzf "$BUILD_DIR/bubblewrap.tar.gz" -C "$BUILD_DIR"
 
 cd "$BUILD_DIR/bubblewrap-${BWRAP_VERSION#v}"
 _build_bubblewrap
 cp -v build/bwrap "$REPO/AppDir/bin/bwrap"
-patch -p1 < "$BUILD_DIR/bwrap.patch"
+patch -p1 < "$SCRIPT_DIR/bwrap.patch"
 rm -rf build
 _build_bubblewrap
 cp -v build/bwrap "$REPO/AppDir/bin/bwrap.patched"
